@@ -1,7 +1,9 @@
 package com.doziem.Library_Management.service.impl;
 
+import com.doziem.Library_Management.config.JwtProvider;
 import com.doziem.Library_Management.domain.Role;
 import com.doziem.Library_Management.exception.CustomException;
+import com.doziem.Library_Management.exception.ResourceNotFoundException;
 import com.doziem.Library_Management.mappers.UserMapper;
 import com.doziem.Library_Management.model.User;
 import com.doziem.Library_Management.payload.request.UserRequest;
@@ -15,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.ZonedDateTime;
 import java.util.Optional;
 
 @Service
@@ -23,6 +26,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CustomUserServiceImplementation customUser;
+    private final JwtProvider jwtProvider;
 
     @Override
     public AuthResponse signup(UserRequest userRequest) {
@@ -34,22 +38,33 @@ public class AuthServiceImpl implements AuthService {
         }
 
         validateUser(userRequest);
+        userRequest.setRole(Role.ROLE_USER);
         User convertedUser = UserMapper.toEntity(userRequest);
         convertedUser.setPassword(passwordEncoder.encode(userRequest.getPassword()));
 
+        convertedUser.setLastLogin(ZonedDateTime.now());
+
         User saveUser = userRepository.save(convertedUser);
 
-        Authentication authentication = new UsernamePasswordAuthenticationToken(saveUser.getEmail(), saveUser.getPassword());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(convertedUser.getEmail(), saveUser.getPassword());
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
+        String token = jwtProvider.generateToken(authentication);
 
-
-        return null;
+        return AuthResponse.builder()
+                .token(token)
+                .title("Welcome " + saveUser.getFullName())
+                .message("User successfully created")
+                .user(UserMapper.toResponse(saveUser))
+                .build();
     }
 
     @Override
     public AuthResponse login(String email, String password) {
+
+        User user = userRepository.findByEmail(email).orElseThrow(()-> new ResourceNotFoundException("User not found"));
+
         return null;
     }
 

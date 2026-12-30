@@ -35,6 +35,8 @@ public class RedisConfig {
                                 RedisSerializationContext.SerializationPair
                                         .fromSerializer(serializer));
 
+//TODO: configure different expiration periods for different caches.
+
 //        RedisCacheConfiguration config =
 //                RedisCacheConfiguration.defaultCacheConfig()
 //                        .entryTtl(Duration.ofMinutes(10));
