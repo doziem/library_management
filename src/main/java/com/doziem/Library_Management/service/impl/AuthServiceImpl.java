@@ -4,6 +4,7 @@ import com.doziem.Library_Management.config.JwtProvider;
 import com.doziem.Library_Management.domain.Role;
 import com.doziem.Library_Management.exception.CustomException;
 import com.doziem.Library_Management.exception.ResourceNotFoundException;
+import com.doziem.Library_Management.exception.UserException;
 import com.doziem.Library_Management.mappers.UserMapper;
 import com.doziem.Library_Management.model.User;
 import com.doziem.Library_Management.payload.request.UserRequest;
@@ -13,11 +14,14 @@ import com.doziem.Library_Management.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.ZonedDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 @Service
@@ -63,9 +67,35 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(String email, String password) {
 
-        User user = userRepository.findByEmail(email).orElseThrow(()-> new ResourceNotFoundException("User not found"));
+        User user = userRepository.findByEmail(email).orElseThrow(
+                ()-> new ResourceNotFoundException("User not found"));
 
-        return null;
+        if (Boolean.FALSE.equals(user.getActive())) {
+            throw new UserException("This account is deactivated");
+        }
+        Authentication authentication = authenticate(email,password);
+
+        String token = jwtProvider.generateToken(authentication);
+
+        user.setLastLogin(ZonedDateTime.now());
+
+        userRepository.save(user);
+
+        return AuthResponse.builder()
+                .token(token)
+                .title("Welcome " + user.getFullName())
+                .message("Login successfully")
+                .user(UserMapper.toResponse(user))
+                .build();
+    }
+
+    private Authentication authenticate(String email, String password) {
+        UserDetails userDetails = customUser.loadUserByUsername(email);
+
+        if(!passwordEncoder.matches(password, userDetails.getPassword())){
+            throw new CustomException("");
+        }
+        return new UsernamePasswordAuthenticationToken(email, null, userDetails.getAuthorities());
     }
 
     @Override
@@ -75,6 +105,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void resetPassword(String token, String newPassword) {
+
+
 
     }
 
